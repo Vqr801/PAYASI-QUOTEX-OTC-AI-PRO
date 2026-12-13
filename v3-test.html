@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>PAYASI OTC AI PRO V3 Strategy Test</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b0e11;color:#eaecef;font:14px system-ui;padding:14px}.wrap{max-width:760px;margin:auto}h1{font-size:19px;margin:5px 0 14px}.panel{background:#131a22;border:1px solid #263341;border-radius:13px;padding:13px;margin:11px 0}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:end}label{display:block;color:#91a0af;font-size:12px;margin-bottom:5px}select,button{background:#202b36;color:#fff;border:1px solid #344454;border-radius:9px;padding:10px;font:inherit}select{min-width:130px;flex:1}button{background:#087b55;font-weight:700;cursor:pointer}button:disabled{opacity:.5}.muted,.note{color:#91a0af;font-size:12px;line-height:1.55}.result{line-height:1.8;overflow-wrap:anywhere}.good{color:#0ecb81}.bad{color:#f6465d}.gold{color:#f0b90b}.stat{background:#0d131a;border-radius:9px;padding:10px;margin:7px 0}.signal{font-size:24px;font-weight:800}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}@media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head><body><div class="wrap">
+<h1>PAYASI AI PRO V3 — Liquidity + Structure + Retest</h1>
+<div class="panel"><b>डेटा कनेक्शन</b><p id="status" class="muted">Quotex OTC पेयर लोड हो रहे हैं...</p><div class="row"><div style="flex:2"><label>Quotex OTC पेयर</label><select id="pair"><option>लोड हो रहा है...</option></select></div><div style="flex:1"><label>टाइमफ्रेम</label><select id="tf"><option value="1m">1 मिनट</option><option value="5m">5 मिनट</option></select></div></div><p><button id="run">V3 बैकटेस्ट चलाएँ</button></p></div>
+<div class="panel"><b>V3 के नियम</b><div class="note">
+1. <b>Liquidity Sweep:</b> हाल के पिछले Swing High/Low के पार जाकर कैंडल वापस स्तर के अंदर बंद हो।<br>
+2. <b>Market Structure Shift:</b> Sweep के बाद बंद कैंडल विपरीत दिशा का छोटा संरचनात्मक स्तर तोड़े।<br>
+3. <b>Fair Value Gap:</b> Structure shift के बाद बना 3-candle imbalance पहचाना जाए।<br>
+4. <b>Retest:</b> वर्तमान बंद कैंडल FVG में वापस आए और उसी दिशा में मजबूत बंद हो।<br>
+5. सामने निकट विपरीत Swing level हो या कैंडल कमजोर हो तो NO TRADE।
+</div><p class="note">सिग्नल केवल उस समय तक उपलब्ध बंद कैंडलों से बनता है। अगले candle की दिशा से तुलना की जाती है।</p></div>
+<div class="panel"><b>नवीनतम बंद कैंडल पर V3 संकेत</b><div id="latest" class="result muted">बैकटेस्ट के बाद यहाँ दिखेगा।</div></div>
+<div class="panel"><b>ऐतिहासिक बैकटेस्ट</b><div id="out" class="result muted">अभी टेस्ट नहीं चला है।</div></div>
+<div class="panel"><b>रिपोर्ट समझें</b><p class="note">डेटा समय के क्रम में पहले 60% नियम जाँच भाग और आखिरी 40% अलग holdout भाग है। CALL/PUT अलग रिपोर्ट होंगे। निर्णायक जीत दर में doji/tie शामिल नहीं। NO TRADE को जीत या हार नहीं माना जाता। OTC payout, spread, latency और वास्तविक entry execution शामिल नहीं हैं। कम सिग्नल होने पर प्रतिशत भरोसेमंद निष्कर्ष नहीं है। यह परीक्षण भविष्य के परिणाम की गारंटी नहीं देता।</p></div>
+</div>
+<script>
+const API='https://payasi-otc-pro-api.mpayasi6.workers.dev';
+const $=id=>document.getElementById(id);
+let pairs=[];
+function walk(x,out,seen){if(!x||typeof x!=='object'||seen.has(x))return;seen.add(x);if(!Array.isArray(x)&&typeof x.symbol==='string'&&String(x.broker||'').toLowerCase().includes('quotex')&&String(x.market||'').toLowerCase()==='otc'&&x.symbol.toLowerCase().endsWith('_otc'))out.push({symbol:x.symbol,name:x.name||x.symbol});for(const v of Object.values(x))walk(v,out,seen)}
+async function init(){try{const r=await fetch(API+'/api/symbols',{cache:'no-store'});if(!r.ok)throw Error('Symbols API HTTP '+r.status);const d=await r.json(),a=[];walk(d,a,new Set());const m=new Map(a.map(x=>[x.symbol,x]));pairs=[...m.values()].sort((a,b)=>a.name.localeCompare(b.name));if(!pairs.length)throw Error('Quotex OTC पेयर नहीं मिले');$('pair').innerHTML=pairs.map(x=>'<option value="'+encodeURIComponent(x.symbol)+'">'+x.name+'</option>').join('');$('status').textContent=pairs.length+' Quotex OTC पेयर उपलब्ध।';}catch(e){$('status').textContent='डेटा त्रुटि: '+e.message}}
+function valid(c){return c&&[c.time,c.open,c.high,c.low,c.close].every(v=>Number.isFinite(Number(v)))}
+function decide(c){
+ const i=c.length-1;if(i<35)return {side:'NO TRADE',why:'पर्याप्त बंद कैंडलें नहीं'};
+ const x=c[i],o=+x.open,h=+x.high,l=+x.low,cl=+x.close,range=h-l;if(!(range>0))return {side:'NO TRADE',why:'कैंडल रेंज शून्य'};
+ const body=Math.abs(cl-o)/range,closePos=(cl-l)/range;
+ if(body<.48)return {side:'NO TRADE',why:'वर्तमान कैंडल में मजबूत body नहीं'};
+ const start=Math.max(22,i-14),end=i-2;
+ let bullSweep=-1,bearSweep=-1;
+ for(let j=start;j<=end;j++){
+  const prior=c.slice(Math.max(0,j-12),j);if(prior.length<8)continue;
+  const ph=Math.max(...prior.map(z=>+z.high)),pl=Math.min(...prior.map(z=>+z.low));
+  const q=c[j];
+  if(+q.low<pl&&+q.close>pl&&+q.close>+q.open)bullSweep=j;
+  if(+q.high>ph&&+q.close<ph&&+q.close<+q.open)bearSweep=j;
+ }
+ let bull=null,bear=null;
+ for(let k=Math.max(start+1,bullSweep+1);bullSweep>=0&&k<=i-3;k++){
+  const before=c.slice(bullSweep+1,k);if(before.length<1)continue;
+  const localHigh=Math.max(...before.map(z=>+z.high));
+  if(+c[k].close>localHigh&&+c[k].close>+c[k].open){bull={k};break}
+ }
+ for(let k=Math.max(start+1,bearSweep+1);bearSweep>=0&&k<=i-3;k++){
+  const before=c.slice(bearSweep+1,k);if(before.length<1)continue;
+  const localLow=Math.min(...before.map(z=>+z.low));
+  if(+c[k].close<localLow&&+c[k].close<+c[k].open){bear={k};break}
+ }
+ if(bull){for(let m=bull.k+1;m<i;m++){const z=c[m],two=c[m-2];if(!two)continue;const zLow=+z.low,twoHigh=+two.high;if(zLow>twoHigh){const gapLow=twoHigh,gapHigh=zLow;if(h>=gapLow&&l<=gapHigh&&cl>o&&closePos>=.68&&cl>gapHigh){const nearR=Math.max(...c.slice(Math.max(0,i-12),i).map(v=>+v.high));if((nearR-cl)/Math.max(Math.abs(cl),1e-10)>.00025)return {side:'CALL',why:'Bullish sweep → structure shift → FVG retest पुष्टि',details:'FVG '+gapLow+'–'+gapHigh};}}}}
+ if(bear){for(let m=bear.k+1;m<i;m++){const z=c[m],two=c[m-2];if(!two)continue;const zHigh=+z.high,twoLow=+two.low;if(zHigh<twoLow){const gapLow=zHigh,gapHigh=twoLow;if(h>=gapLow&&l<=gapHigh&&cl<o&&closePos<=.32&&cl<gapLow){const nearS=Math.min(...c.slice(Math.max(0,i-12),i).map(v=>+v.low));if((cl-nearS)/Math.max(Math.abs(cl),1e-10)>.00025)return {side:'PUT',why:'Bearish sweep → structure shift → FVG retest पुष्टि',details:'FVG '+gapLow+'–'+gapHigh};}}}}
+ return {side:'NO TRADE',why:'Sweep + structure shift + FVG retest की पूरी श्रृंखला नहीं मिली'};
+}
+function stats(c,start,end,step){let cw=0,cl=0,ct=0,pw=0,pl=0,pt=0,nt=0,gaps=0;for(let i=Math.max(35,start);i<end-1;i++){const a=c[i],b=c[i+1];if(+b.time-+a.time!==step){gaps++;continue}const s=decide(c.slice(0,i+1)).side;if(s==='NO TRADE'){nt++;continue}const up=+b.close>+b.open,down=+b.close<+b.open;if(s==='CALL'){if(up)cw++;else if(down)cl++;else ct++}else{if(down)pw++;else if(up)pl++;else pt++}}const w=cw+pw,loss=cl+pl,n=w+loss;return {cw,cl,ct,pw,pl,pt,nt,gaps,w,loss,n,rate:n?(100*w/n).toFixed(1):'—'}}
+function fmt(x){return 'CALL '+x.cw+'/'+x.cl+' (tie '+x.ct+')<br>PUT '+x.pw+'/'+x.pl+' (tie '+x.pt+')<br><b>कुल निर्णायक:</b> '+x.w+' सही / '+x.loss+' गलत — जीत दर '+x.rate+'%<br>NO TRADE '+x.nt+' • डेटा गैप '+x.gaps+' • कुल सिग्नल '+(x.w+x.loss+x.ct+x.pt)}
+async function run(){const b=$('run');b.disabled=true;$('out').textContent='ऐतिहासिक कैंडल डेटा लोड हो रहा है...';$('latest').textContent='विश्लेषण जारी...';try{const sym=decodeURIComponent($('pair').value),tf=$('tf').value,step=tf==='5m'?300:60;const r=await fetch(API+'/api/candles?symbol='+encodeURIComponent(sym)+'&tf='+tf+'&limit=5000',{cache:'no-store'});if(!r.ok)throw Error('Candle API HTTP '+r.status);const d=await r.json();if(!d.ok)throw Error(d.error||'डेटा उपलब्ध नहीं');const c=(d.candles||[]).filter(x=>x.complete===true&&valid(x)).sort((a,b)=>+a.time-+b.time);if(c.length<120)throw Error('कम से कम 120 बंद कैंडलें चाहिए; मिलीं '+c.length);const split=Math.floor(c.length*.6),a=stats(c,35,split,step),z=stats(c,split,c.length,step),last=decide(c);const fmtTime=t=>new Date(+t*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});$('latest').innerHTML='<div class="signal '+(last.side==='CALL'?'good':last.side==='PUT'?'bad':'gold')+'">'+last.side+'</div>'+last.why+(last.details?'<br>'+last.details:'')+'<br><span class="muted">अंतिम बंद कैंडल: '+fmtTime(c[c.length-1].time)+' IST</span>';$('out').innerHTML='<b>'+d.name+' • '+tf+' • '+c.length+' बंद कैंडलें</b><div class="stat"><b>पहले 60% — नियम जाँच भाग</b><span class="muted">'+fmtTime(c[0].time)+' से '+fmtTime(c[split].time)+' IST</span><br>'+fmt(a)+'</div><div class="stat"><b class="gold">आखिरी 40% — अलग holdout टेस्ट</b><span class="muted">'+fmtTime(c[split].time)+' से '+fmtTime(c[c.length-1].time)+' IST</span><br>'+fmt(z)+'</div><p class="note">Holdout भाग के परिणाम को ही नई अवधि पर सामान्यीकरण की प्रारंभिक जाँच मानें। यदि decisive trades बहुत कम हैं, तो जीत दर अस्थिर हो सकती है।</p>';}catch(e){$('out').textContent='टेस्ट नहीं हो सका: '+e.message;$('latest').textContent='डेटा उपलब्ध नहीं।'}finally{b.disabled=false}}
+$('run').addEventListener('click',run);init();
+</script></body></html>
