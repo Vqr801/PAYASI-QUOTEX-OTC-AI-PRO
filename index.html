@@ -209,7 +209,7 @@ async function scan(){
   $('signal').textContent=s.signal;$('signal').className=s.signal==='CALL'?'call':s.signal==='PUT'?'put':'wait';
   $('green').textContent=s.g+'%';$('red').textContent=s.r+'%';$('greenBar').style.width=s.g+'%';$('redBar').style.width=s.r+'%';
   $('reason').textContent=s.reason;$('pattern').textContent='कैंडल पैटर्न: '+s.pattern;$('indicators').textContent=s.indicators;
-  const last=closed[closed.length-1];$('candleTime').textContent='अंतिम बंद: '+new Date(last.time*1000).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+' IST';
+  const last=closed[closed.length-1];const candleSeconds=tf==='5m'?300:60;const closeTime=(Number(last.time)+candleSeconds)*1000;$('candleTime').textContent='अंतिम बंद: '+new Date(closeTime).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+' IST';
   $('candles').innerHTML=closed.slice(-5).reverse().map(x=>{const up=x.close>=x.open;return `<div style="padding:5px 0;border-bottom:1px solid #263341"><span style="color:${up?'#0ecb81':'#f6465d'}">${up?'GREEN':'RED'}</span> O ${x.open} • H ${x.high} • L ${x.low} • C ${x.close}</div>`}).join('');
   setStatus('लाइव डेटा प्राप्त • '+tf,true);showMsg('डेटा अपडेट: '+new Date().toLocaleTimeString('en-IN'));
  }catch(e){setStatus('डेटा त्रुटि');showMsg(e.message);$('signal').textContent='NO TRADE';$('signal').className='wait';}
