@@ -165,7 +165,7 @@ function scoreCandles(c){
  if(macdNow!==null&&macdSignal!==null){if(macdNow>macdSignal&&macdNow>0)score+=14;else if(macdNow<macdSignal&&macdNow<0)score-=14;else if(macdNow>macdSignal)score+=6;else score-=6;}
  if(up>down)score+=Math.min(12,(up-down)*3);else if(down>up)score-=Math.min(12,(down-up)*3);
  if(body>0&&last.close>prev.close)score+=8;else if(body<0&&last.close<prev.close)score-=8;
- const prior=rows.slice(-21,-1);
+ const prior=rows.slice(-22,-2);
  const resistance=Math.max(...prior.map(x=>x.high)), support=Math.min(...prior.map(x=>x.low));
  const nearR=Math.abs(last.close-resistance)/Math.max(resistance,1e-10)<0.0015;
  const nearS=Math.abs(last.close-support)/Math.max(support,1e-10)<0.0015;
