@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<title>PAYASI QUOTEX OTC AI PRO</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#080d18;--panel:#111b2d;--panel2:#17243a;--line:#263650;--txt:#edf3ff;--muted:#9aabc4;--green:#19c37d;--red:#ff5268;--gold:#ffc857}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#08101e,#0d1729);color:var(--txt);font-family:system-ui,Arial,sans-serif}
+header{padding:18px 16px 14px;background:#0c1627;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+h1{font-size:19px;margin:0 0 5px;letter-spacing:.3px}header p{margin:0;color:var(--muted);font-size:12px}
+main{max-width:760px;margin:auto;padding:14px;display:grid;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:5px}
+input,select{background:#0b1424;color:var(--txt);border:1px solid #344866;border-radius:9px;padding:11px;width:100%;min-width:0}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;background:#2868d7;color:white}
+button.secondary{background:#25344c}button:disabled{opacity:.45}
+.small{font-size:12px;color:var(--muted);line-height:1.5}.status{padding:9px 11px;border-radius:9px;background:#182942;color:#c6d8f3;font-size:12px}
+.status.err{background:#3a1b27;color:#ffb5c0}.status.ok{background:#123528;color:#a8f0ce}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{background:var(--panel2);border-radius:11px;padding:12px}.metric span{font-size:11px;color:var(--muted)}.metric b{display:block;font-size:25px;margin-top:3px}
+.green{color:var(--green)}.red{color:var(--red)}.gold{color:var(--gold)}
+.pair{padding:12px;border:1px solid var(--line);border-radius:11px;background:#0e192a;margin-top:8px}
+.pairhead{display:flex;justify-content:space-between;align-items:center;gap:8px}.pairhead b{font-size:14px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.pill{background:#1b2b43;padding:5px 8px;border-radius:20px;font-size:11px;color:#c8d8ef}
+.bar{height:8px;border-radius:8px;background:#402431;overflow:hidden;margin:8px 0}.bar>i{display:block;height:100%;background:var(--green)}
+hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+details summary{font-weight:700;cursor:pointer}.foot{text-align:center;color:var(--muted);font-size:11px;padding:8px}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}h1{font-size:17px}}
+</style>
+</head>
+<body>
+<header><h1>PAYASI QUOTEX OTC AI PRO</h1><p>OTCharts डेटा • 1 मिनट + 5 मिनट • अगली कैंडल का अनुमान</p></header>
+<main>
+<section class="card">
+ <div class="row between"><b>डेटा कनेक्शन</b><span class="pill" id="conn">सेटअप बाकी</span></div>
+ <label style="margin-top:12px">Backend Worker URL (Cloudflare Worker)</label>
+ <input id="worker" placeholder="https://your-worker.workers.dev">
+ <div class="row" style="margin-top:9px"><button id="save">URL सेव करें</button><button class="secondary" id="test">कनेक्शन जाँचें</button></div>
+ <div id="status" class="status" style="margin-top:10px">पहले ZIP में दिए गए README के अनुसार Worker deploy करें और API Key को Worker Secret में रखें।</div>
+ <p class="small">सुरक्षा: OTCharts API Key इस ऐप में नहीं रखी जाती। उसे Cloudflare Worker के Secret <b>OTCHARTS_API_KEY</b> में रखें।</p>
+</section>
+<section class="card">
+ <div class="row between"><b>स्कैन सेटिंग</b><span class="pill">Quotex OTC</span></div>
+ <div class="grid" style="margin-top:12px">
+  <div><label>डेटा टाइमफ्रेम</label><select id="tf"><option value="both">1 मिनट + 5 मिनट</option><option value="60">केवल 1 मिनट</option><option value="300">केवल 5 मिनट</option></select></div>
+  <div><label>ऑटो स्कैन</label><select id="scan"><option value="0">बंद (Free API)</option><option value="15">15 सेकंड</option><option value="30">30 सेकंड</option><option value="45">45 सेकंड</option><option value="60">60 सेकंड</option></select></div>
+ </div>
+ <div class="row" style="margin-top:11px"><button id="load">कैंडल डेटा लाएँ और विश्लेषण करें</button><button class="secondary" id="stop" disabled>ऑटो स्कैन रोकें</button></div>
+ <p class="small">Free API में लाइव स्ट्रीम नहीं है। इसलिए ऑटो स्कैन केवल पहले से प्राप्त डेटा का दोबारा हिसाब करेगा, नया लाइव डेटा नहीं लाएगा। लाइव ऑटो अपडेट के लिए OTCharts का streaming plan और Worker में stream implementation आवश्यक है।</p>
+</section>
+<section class="card">
+ <div class="row between"><b>अगली कैंडल का अनुमान</b><span class="pill" id="updated">अभी डेटा नहीं</span></div>
+ <div id="results"><p class="small">डेटा लाने के बाद सभी उपलब्ध Free Quotex OTC जोड़ों का विश्लेषण यहाँ दिखेगा। Free key पर API द्वारा अधिकृत जोड़े ही लौटेंगे।</p></div>
+</section>
+<section class="card">
+ <details><summary>Winning Chance कैसे निकलेगा?</summary>
+ <p class="small">यह शुरुआती heuristic score है, प्रमाणित machine-learning win probability नहीं। EMA trend, RSI, MACD histogram, candle body और हाल की दिशा को मिलाकर GREEN/RED का अनुमान बनता है। वास्तविक जीत प्रतिशत जानने के लिए अलग out-of-sample backtest और पर्याप्त परिणाम चाहिए। 50% के आसपास या कम डेटा/पुराने डेटा पर NO TRADE दिखेगा।</p>
+ </details>
+ <hr>
+ <p class="small"><b>महत्वपूर्ण:</b> Quotex OTC भाव broker-generated होते हैं। OTCharts read-only market data देता है, ट्रेड नहीं लगाता। यह ऐप निवेश/ट्रेडिंग सलाह या निश्चित जीत की गारंटी नहीं देता।</p>
+</section>
+<div class="foot">PAYASI QUOTEX OTC AI PRO • स्वतंत्र नया ऐप</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let cached=[], timer=null;
+const symbolsFallback=["EURUSD_otc","GBPUSD_otc","USDJPY_otc","BTCUSD_otc","AUDUSD_otc"];
+function worker(){return $("worker").value.trim().replace(/\/+$/,"")}
+function say(msg,type=""){ $("status").textContent=msg; $("status").className="status "+type; }
+function setConn(t){$("conn").textContent=t}
+$("save").onclick=()=>{localStorage.setItem("payasi_worker",worker());say("Worker URL इस डिवाइस में सेव हो गया।","ok");setConn("URL सेव")}
+$("worker").value=localStorage.getItem("payasi_worker")||"";
+async function api(path){
+ const base=worker(); if(!base) throw new Error("पहले Worker URL भरें।");
+ const r=await fetch(base+path,{headers:{"Accept":"application/json"}});
+ const j=await r.json().catch(()=>({error:"Invalid JSON response"}));
+ if(!r.ok) throw new Error(j.error||j.message||("HTTP "+r.status));
+ return j;
+}
+$("test").onclick=async()=>{
+ try{say("कनेक्शन जाँचा जा रहा है…");const j=await api("/api/usage");setConn("API जुड़ा");say("API कनेक्शन सफल। प्लान: "+(j.planName||j.plan||"जानकारी मिली"),"ok")}
+ catch(e){setConn("कनेक्शन समस्या");say(e.message,"err")}
+};
+function ema(a,p){let k=2/(p+1),v=a[0];for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
+function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=a.length-p;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+g/l)}
+function macdHist(a){if(a.length<35)return 0;let fast=ema(a.slice(-60),12),slow=ema(a.slice(-60),26);return fast-slow}
+function analyze(bars){
+ const b=bars.filter(x=>Number.isFinite(+x.close)&&Number.isFinite(+x.open));
+ if(b.length<40)return {signal:"NO TRADE",green:50,red:50,reason:"कम से कम 40 candles चाहिए"};
+ const c=b.map(x=>+x.close),last=b[b.length-1],prev=b[b.length-2];
+ const e9=ema(c.slice(-60),9),e21=ema(c.slice(-60),21),rv=rsi(c),mh=macdHist(c);
+ let score=0,why=[];
+ if(e9>e21){score+=1;why.push("EMA trend GREEN")}else{score-=1;why.push("EMA trend RED")}
+ if(rv>55){score+=1;why.push("RSI bullish")}else if(rv<45){score-=1;why.push("RSI bearish")}
+ if(mh>0){score+=1;why.push("MACD positive")}else if(mh<0){score-=1;why.push("MACD negative")}
+ const body=(+last.close)-(+last.open);if(body>0){score+=.5;why.push("अंतिम candle GREEN")}else if(body<0){score-=.5;why.push("अंतिम candle RED")}
+ const range=Math.max(1e-12,(+last.high)-(+last.low));const bodyRatio=Math.abs(body)/range;
+ if(bodyRatio>.6)score+=Math.sign(body)*.5;
+ let green=Math.round(Math.max(35,Math.min(65,50+score*5)));
+ let red=100-green, signal=green>=58?"CALL":red>=58?"PUT":"NO TRADE";
+ if(bars.length<60)signal="NO TRADE";
+ return {green,red,signal,reason:why.join(" • "),time:last.time,count:b.length};
+}
+function render(){
+ const root=$("results");root.innerHTML="";
+ if(!cached.length){root.textContent="अभी कोई डेटा नहीं";return}
+ for(const item of cached){
+  const a=analyze(item.bars),d=document.createElement("div");d.className="pair";
+  const time=a.time?new Date(Number(a.time)*1000).toLocaleString("hi-IN",{hour12:true}):"—";
+  d.innerHTML=`<div class="pairhead"><b>${item.name||item.symbol}</b><span class="pill">${item.tf===60?"1 मिनट":"5 मिनट"}</span></div>
+  <div class="grid" style="margin-top:9px"><div class="metric"><span>GREEN CHANCE</span><b class="green">${a.green}%</b></div><div class="metric"><span>RED CHANCE</span><b class="red">${a.red}%</b></div></div>
+  <div class="bar"><i style="width:${a.green}%"></i></div><div class="row between"><b>${a.signal}</b><span class="small">${a.count||0} candles</span></div>
+  <p class="small">${a.reason||a.reason}</p><p class="small">अंतिम candle time: ${time}</p>`;
+  root.appendChild(d);
+ }
+ $("updated").textContent="विश्लेषण: "+new Date().toLocaleTimeString("hi-IN");
+}
+async function loadData(){
+ $("load").disabled=true; say("OTCharts से candle data लिया जा रहा है…");
+ try{
+  const cat=await api("/api/symbols");const syms=(cat.symbols||[]).filter(s=>s.open!==false);
+  if(!syms.length)throw new Error("API ने कोई खुला Quotex OTC symbol नहीं लौटाया।");
+  const chosen=syms.slice(0,5), tfs=$("tf").value==="both"?[60,300]:[Number($("tf").value)];
+  let rows=[];
+  for(const s of chosen)for(const tf of tfs){
+   const j=await api(`/api/candles?symbol=${encodeURIComponent(s.symbol)}&tf=${tf}&limit=100`);
+   rows.push({symbol:s.symbol,name:s.name||s.symbol,tf,bars:j.candles||[]});
+  }
+  cached=rows;render();setConn("डेटा प्राप्त");say(`${rows.length} candle-series प्राप्त हुईं। Free quota बचाने के लिए दोबारा API request तभी होगी जब आप बटन दबाएँ।`,"ok");
+ }catch(e){say(e.message,"err");setConn("डेटा उपलब्ध नहीं");}
+ finally{$("load").disabled=false}
+}
+$("load").onclick=loadData;
+$("scan").onchange=()=>{
+ if(timer){clearInterval(timer);timer=null}
+ const n=Number($("scan").value);
+ if(!n){$("stop").disabled=true;return}
+ if(!cached.length){say("पहले एक बार candle data लाएँ।","err");$("scan").value="0";return}
+ timer=setInterval(render,n*1000);$("stop").disabled=false;
+ say(`हर ${n} सेकंड पर cached data का पुनः विश्लेषण होगा। नया डेटा नहीं आएगा।`,`ok`);
+};
+$("stop").onclick=()=>{if(timer)clearInterval(timer);timer=null;$("scan").value="0";$("stop").disabled=true;say("ऑटो स्कैन बंद।")}
+if ("serviceWorker" in navigator) { window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{})); }
+</script>
+</body></html>
