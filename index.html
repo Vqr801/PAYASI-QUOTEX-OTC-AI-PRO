@@ -225,7 +225,7 @@ async function runBacktest(){
  if(busy)return;
  const symbol=selectedSymbol();
  if(!symbol){$('backtestResult').textContent='पहले OTC पेयर चुनें।';return;}
- const btn=$('backtestBtn');btn.disabled=true;
+ const btn=$('backtestBtn');btn.disabled=true;busy=true;
  $('backtestResult').textContent='ऐतिहासिक कैंडल डेटा लोड हो रहा है...';
  try{
   const tf=$('tf').value, step=tf==='5m'?300:60;
@@ -259,7 +259,7 @@ async function runBacktest(){
    'NO TRADE: '+noTrade+' • डेटा गैप के कारण छोड़े: '+gaps+'<br>'+
    '<span style="color:#f0b90b">नोट: बराबर close वाली कैंडलें जीत/हार की दर से अलग रखी गई हैं। यह पिछला परीक्षण है, भविष्य के परिणाम की गारंटी नहीं। payout, spread और execution delay शामिल नहीं हैं।</span>';
  }catch(e){$('backtestResult').textContent='बैकटेस्ट नहीं हो सका: '+e.message;}
- finally{btn.disabled=false;}
+ finally{busy=false;btn.disabled=false;}
 }
 function resetTimer(){if(timer)clearInterval(timer);const v=$('interval').value;if(v!=='off')timer=setInterval(scan,Number(v)*1000);}
 $('backtestBtn').addEventListener('click',runBacktest);$('loadBtn').addEventListener('click',loadPairs);$('refreshBtn').addEventListener('click',scan);
