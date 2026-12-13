@@ -77,6 +77,12 @@ footer{text-align:center;color:#738292;font-size:11px;padding:12px}
 </div>
 
 <div class="panel">
+ <div class="row between"><b>ऐतिहासिक रणनीति बैकटेस्ट</b><button class="primary" id="backtestBtn">बैकटेस्ट चलाएँ</button></div>
+ <div class="note" style="margin-top:8px">पुरानी बंद कैंडलों पर वही रणनीति जाँचें। यह केवल उपलब्ध ऐतिहासिक डेटा पर परीक्षण है।</div>
+ <div id="backtestResult" class="note" style="margin-top:10px">अभी बैकटेस्ट नहीं चला है।</div>
+</div>
+
+<div class="panel">
  <b>महत्वपूर्ण सूचना</b>
  <p class="note">यह टूल केवल बाजार डेटा का तकनीकी विश्लेषण करता है। GREEN/RED प्रतिशत heuristic स्कोर हैं, प्रमाणित जीत की संभावना नहीं। यह ऑटो ट्रेड नहीं करता। OTC बाजार में तेज बदलाव और डेटा विलंब संभव है। अधूरी कैंडल को सिग्नल गणना में शामिल नहीं किया जाता।</p>
 </div>
@@ -215,8 +221,48 @@ async function scan(){
  }catch(e){setStatus('डेटा त्रुटि');showMsg(e.message);$('signal').textContent='NO TRADE';$('signal').className='wait';}
  finally{busy=false;$('refreshBtn').disabled=false;}
 }
+async function runBacktest(){
+ if(busy)return;
+ const symbol=selectedSymbol();
+ if(!symbol){$('backtestResult').textContent='पहले OTC पेयर चुनें।';return;}
+ const btn=$('backtestBtn');btn.disabled=true;
+ $('backtestResult').textContent='ऐतिहासिक कैंडल डेटा लोड हो रहा है...';
+ try{
+  const tf=$('tf').value, step=tf==='5m'?300:60;
+  const url=API+'/api/candles?symbol='+encodeURIComponent(symbol)+'&tf='+tf+'&limit=5000';
+  const response=await fetch(url,{cache:'no-store'});
+  if(!response.ok)throw Error('इतिहास API HTTP '+response.status);
+  const data=await response.json();
+  if(!data.ok)throw Error(data.error||'ऐतिहासिक डेटा उपलब्ध नहीं');
+  const candles=(data.candles||[]).filter(x=>x.complete===true&&[x.open,x.high,x.low,x.close,x.time].every(v=>Number.isFinite(Number(v)))).sort((a,b)=>Number(a.time)-Number(b.time));
+  if(candles.length<40)throw Error('कम से कम 40 बंद कैंडलें चाहिए; अभी '+candles.length+' मिलीं।');
+  let callW=0,callL=0,callT=0,putW=0,putL=0,putT=0,noTrade=0,gaps=0;
+  for(let i=30;i<candles.length-1;i++){
+   const cur=candles[i],next=candles[i+1];
+   if(Number(next.time)-Number(cur.time)!==step){gaps++;continue;}
+   const result=scoreCandles(candles.slice(0,i+1));
+   if(result.signal==='NO TRADE'){noTrade++;continue;}
+   const up=Number(next.close)>Number(next.open),down=Number(next.close)<Number(next.open);
+   if(result.signal==='CALL'){if(up)callW++;else if(down)callL++;else callT++;}
+   else if(result.signal==='PUT'){if(down)putW++;else if(up)putL++;else putT++;}
+  }
+  const cw=callW+callL, pw=putW+putL, totalW=callW+putW, totalL=callL+putL, decisive=cw+pw;
+  const pct=(w,n)=>n?((w/n)*100).toFixed(1)+'%':'—';
+  const start=new Date(Number(candles[30].time)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+  const end=new Date(Number(candles[candles.length-1].time)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+  $('backtestResult').innerHTML=
+   '<b>'+candles.length+' बंद कैंडलें • '+tf+'</b><br>'+
+   'डेटा अवधि: '+start+' से '+end+' IST<br>'+
+   '<b>CALL:</b> '+callW+' सही / '+callL+' गलत / '+callT+' बराबर — जीत दर '+pct(callW,cw)+'<br>'+
+   '<b>PUT:</b> '+putW+' सही / '+putL+' गलत / '+putT+' बराबर — जीत दर '+pct(putW,pw)+'<br>'+
+   '<b>कुल निर्णायक संकेत:</b> '+decisive+' • सही '+totalW+' • गलत '+totalL+' • जीत दर '+pct(totalW,decisive)+'<br>'+
+   'NO TRADE: '+noTrade+' • डेटा गैप के कारण छोड़े: '+gaps+'<br>'+
+   '<span style="color:#f0b90b">नोट: बराबर close वाली कैंडलें जीत/हार की दर से अलग रखी गई हैं। यह पिछला परीक्षण है, भविष्य के परिणाम की गारंटी नहीं। payout, spread और execution delay शामिल नहीं हैं।</span>';
+ }catch(e){$('backtestResult').textContent='बैकटेस्ट नहीं हो सका: '+e.message;}
+ finally{btn.disabled=false;}
+}
 function resetTimer(){if(timer)clearInterval(timer);const v=$('interval').value;if(v!=='off')timer=setInterval(scan,Number(v)*1000);}
-$('loadBtn').addEventListener('click',loadPairs);$('refreshBtn').addEventListener('click',scan);
+$('backtestBtn').addEventListener('click',runBacktest);$('loadBtn').addEventListener('click',loadPairs);$('refreshBtn').addEventListener('click',scan);
 $('tf').addEventListener('change',scan);$('interval').addEventListener('change',resetTimer);
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 loadPairs();resetTimer();
